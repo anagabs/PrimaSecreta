@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prima secreta 🎁</title>
+<style>
+:root{--bg:#fdf2f4;--card:#fff;--tx:#333;--mut:#888;--ac:#d6336c;--bd:#ccc;--warn:#fff3cd;--ok:#2b8a3e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1519;--card:#2a2026;--tx:#eee;--mut:#aaa;--bd:#555;--warn:#4a3d12;--ok:#69db7c;color-scheme:dark}}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);margin:0;padding:1rem}
+.card{max-width:520px;margin:1.5rem auto;background:var(--card);padding:1.4rem;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.1)}
+h2{margin-top:0}h3{margin:1.2rem 0 .4rem}
+input,select,textarea{width:100%;padding:.7rem;margin:.3rem 0 .9rem;border:1px solid var(--bd);border-radius:8px;font-size:1rem;box-sizing:border-box;background:var(--card);color:var(--tx)}
+input[type=checkbox]{width:auto;margin:0 .4rem 0 0}
+button{background:var(--ac);color:#fff;border:0;padding:.75rem 1.1rem;border-radius:10px;font-size:1rem;cursor:pointer;width:100%}
+button:disabled{opacity:.6}button.s{width:auto;padding:.25rem .65rem;font-size:.8rem;background:var(--mut);margin-left:.4rem}
+.msg{background:var(--warn);padding:.7rem;border-radius:8px;margin-bottom:1rem}
+.big{font-size:1.9rem;text-align:center;color:var(--ac);font-weight:700;margin:1rem 0}
+.ok{color:var(--ok)}.mut{color:var(--mut)}.c{text-align:center}li{margin:.4rem 0}
+a.l{color:var(--ac);cursor:pointer;text-decoration:underline}
+</style></head><body>
+<div id="app" class="card"></div>
+<script>
+// === CONFIGURA ESTO (Supabase -> Project Settings -> API) ===
+const SUPA_URL = "https://TU-PROYECTO.supabase.co";
+const SUPA_KEY = "TU-ANON-PUBLIC-KEY";
+// ============================================================
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S = {n:'login'}, who = '', msg = '', pass = '', A = null, busy = false;
+
+async function rpc(fn, args) {
+  try {
+    const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`, {method:'POST',
+      headers:{'Content-Type':'application/json', apikey:SUPA_KEY, Authorization:'Bearer '+SUPA_KEY},
+      body: JSON.stringify(args)});
+    if (!r.ok) throw 0;
+    return await r.json();
+  } catch (e) { return {estado:'error', error:'No se pudo conectar. Intenta de nuevo.'}; }
+}
+async function run(f) { if (busy) return; busy = true; document.querySelectorAll('button').forEach(b => b.disabled = true); await f(); busy = false; render(); }
+
+function render() { location.hash === '#admin' ? vA() : vP(); }
+window.addEventListener('hashchange', render);
+
+/* ---------- Participante ---------- */
+function vP() {
+  const m = msg ? `<div class="msg">${esc(msg)}</div>` : ''; msg = ''; let h = '';
+  if (S.n === 'login') h = `<h2>🎁 Prima secreta</h2><p>Escribe tu nombre y apellido para continuar.</p>
+    <label>Nombre</label><input id="fn" autocomplete="off"><label>Apellido</label><input id="ln" autocomplete="off">
+    <button onclick="run(entrar)">Continuar</button>`;
+  else if (S.n === 'elegir') h = `<div class="c"><h2>Hola, ${esc(S.nombre)} 👋</h2><p>Cuando estés lista, descubre quién es tu prima secreta.<br><b>Solo puedes hacerlo una vez</b>, así que asegúrate de que nadie esté mirando tu pantalla.</p></div>
+    <label>Inventa un PIN o una frase secreta (mín. 4 caracteres). La necesitarás si quieres volver a ver quién te tocó.</label>
+    <input id="ck" autocomplete="off" placeholder="Ej: 4821 o mi gato Pelusa"><button onclick="run(elegir)">Elegir a mi prima secreta</button>`;
+  else if (S.n === 'res') h = `<div class="c"><h2>${esc(S.nombre)}, tu prima secreta es…</h2><div class="big">🎉 ${esc(S.prima)} 🎉</div>
+    <p>${S.rep ? 'Aquí está de nuevo.' : 'Si lo olvidas, podrás volver a verlo con el PIN o la frase que elegiste.'} ¡Es un secreto! 🤫</p>
+    <a class="l" onclick="S={n:'login'};render()">Volver al inicio</a></div>`;
+  else if (S.n === 'ya') h = `<div class="c"><h2>Hola, ${esc(S.nombre)}</h2><div class="msg">Ya se te asignó tu prima secreta.</div></div>` +
+    (S.bloqueada ? `<p>Demasiados intentos fallidos. Habla con la organizadora para que te desbloquee.</p>`
+    : `<p>¿Quieres volver a verla? Escribe tu PIN o frase secreta:</p><input id="ck" autocomplete="off"><button onclick="run(ver)">Ver mi prima secreta</button>`) +
+    `<p class="c"><a class="l" onclick="S={n:'login'};render()">Volver al inicio</a></p>`;
+  $('#app').innerHTML = m + h;
+}
+async function entrar() {
+  const n = $('#fn').value.trim(), a = $('#ln').value.trim();
+  if (!n || !a) { msg = 'Escribe tu nombre y tu apellido.'; return; }
+  const r = await rpc('entrar', {p_nombre: n + ' ' + a});
+  if (r.estado === 'no_existe') msg = 'No encontré ese nombre en la lista. Revisa cómo lo escribiste.';
+  else if (r.estado === 'error') msg = r.error;
+  else { who = r.nombre; S = {n: r.estado, nombre: r.nombre, bloqueada: r.bloqueada}; }
+}
+async function elegir() {
+  const r = await rpc('elegir', {p_nombre: who, p_clave: $('#ck').value});
+  if (r.estado === 'ok') S = {n:'res', nombre:r.nombre, prima:r.prima, rep:false};
+  else if (r.estado === 'ya') S = {n:'ya', nombre:S.nombre, bloqueada:false};
+  else msg = {clave_corta:'Tu clave debe tener al menos 4 caracteres.', imposible:'No hay una combinación posible con las reglas actuales. Avisa a la organizadora.', error:r.error}[r.estado] || 'Algo salió mal.';
+}
+async function ver() {
+  const r = await rpc('ver', {p_nombre: who, p_clave: $('#ck').value});
+  if (r.estado === 'ok') S = {n:'res', nombre:r.nombre, prima:r.prima, rep:true};
+  else if (r.estado === 'bloqueada') S.bloqueada = true;
+  else if (r.estado === 'mala') { msg = r.restantes > 0 ? `Clave incorrecta. Te quedan ${r.restantes} intentos.` : ''; if (r.restantes <= 0) S.bloqueada = true; }
+  else msg = r.error || 'Algo salió mal.';
+}
+
+/* ---------- Organizadora (#admin) ---------- */
+async function adm(accion, a, b, txt) {
+  const r = await rpc('admin', {p_pass: pass, p_accion: accion, p_a: a ?? null, p_b: b ?? null, p_txt: txt ?? null});
+  if (r.error || r.estado === 'error') { msg = r.error; if (r.error === 'Contraseña incorrecta.') pass = ''; A = null; }
+  else { A = r; if (r.msg) msg = r.msg; }
+}
+async function loginA() { pass = $('#pw').value; await adm('estado'); }
+function vA() {
+  const m = msg ? `<div class="msg">${esc(msg)}</div>` : ''; msg = '';
+  if (!A) { $('#app').innerHTML = m + `<h2>Organizadora</h2><label>Contraseña</label><input id="pw" type="password"><button onclick="run(loginA)">Entrar</button>`; return; }
+  const opts = A.participantes.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
+  let h = `<h2>Panel de la organizadora</h2>` + (A.factible ? '' : `<div class="msg">⚠️ Con la lista y reglas actuales no se puede hacer un sorteo válido (mínimo 3 personas y reglas no demasiado estrictas).</div>`);
+  h += `<p>Han elegido: <b>${A.participantes.filter(p => p.eligio).length}</b> de <b>${A.participantes.length}</b></p><h3>Participantes</h3><ul>` +
+    A.participantes.map(p => `<li>${esc(p.nombre)} — ${p.eligio ? '<span class="ok">ya eligió ✔</span>' : '<span class="mut">pendiente</span>'}${p.bloqueada ? ` 🔒<button class="s" onclick="run(()=>adm('desbloquear',${p.id}))">desbloquear</button>` : ''}${A.empezo ? '' : `<button class="s" onclick="run(()=>adm('borrar',${p.id}))">borrar</button>`}</li>`).join('') + '</ul>';
+  if (!A.empezo) h += `<textarea id="np" rows="3" placeholder="Un nombre completo por línea&#10;Ana Pérez&#10;María Gómez"></textarea><button onclick="run(()=>adm('agregar',0,0,$('#np').value))">Agregar</button>`;
+  h += `<h3>Reglas (quién NO le puede tocar quién)</h3>`;
+  if (!A.empezo && A.participantes.length > 1) h += `<label>A esta persona…</label><select id="ra">${opts}</select><label>…no le debe tocar a:</label><select id="rb">${opts}</select>
+    <label><input type="checkbox" id="rboth" checked>Aplicar también al revés</label><br><br>
+    <button onclick="run(()=>adm('regla',+$('#ra').value,+$('#rb').value,$('#rboth').checked?'ambos':''))">Agregar regla</button>`;
+  h += '<ul>' + (A.reglas.length ? A.reglas.map(r => `<li>${esc(r.qa)} ✘ ${esc(r.qb)}${A.empezo ? '' : `<button class="s" onclick="run(()=>adm('borrar_regla',${r.a},${r.b}))">borrar</button>`}</li>`).join('') : '<li class="mut">Sin reglas</li>') + '</ul>';
+  h += `<h3>Reiniciar</h3><button onclick="if(confirm('¿Borrar todas las asignaciones?'))run(()=>adm('reiniciar'))">Reiniciar sorteo</button>`;
+  $('#app').innerHTML = m + h;
+}
+render();
+</script></body></html>
