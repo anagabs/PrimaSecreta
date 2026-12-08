@@ -20,8 +20,8 @@ a.l{color:var(--ac);cursor:pointer;text-decoration:underline}
 <div id="app" class="card"></div>
 <script>
 // === CONFIGURA ESTO (Supabase -> Project Settings -> API) ===
-const SUPA_URL = "https://TU-PROYECTO.supabase.co";
-const SUPA_KEY = "TU-ANON-PUBLIC-KEY";
+const SUPA_URL = "https://ndcxuanullkmpirploge.supabase.co";
+const SUPA_KEY = "sb_publishable_CUJipDP1z_tyCexNAoUggA_kAGxOdVQ";
 // ============================================================
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -30,7 +30,9 @@ let S = {n:'login'}, who = '', msg = '', pass = '', A = null, busy = false;
 async function rpc(fn, args) {
   try {
     const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`, {method:'POST',
-      headers:{'Content-Type':'application/json', apikey:SUPA_KEY, Authorization:'Bearer '+SUPA_KEY},
+      headers: SUPA_KEY.startsWith('sb_')
+        ? {'Content-Type':'application/json', apikey:SUPA_KEY}
+        : {'Content-Type':'application/json', apikey:SUPA_KEY, Authorization:'Bearer '+SUPA_KEY},
       body: JSON.stringify(args)});
     if (!r.ok) throw 0;
     return await r.json();
